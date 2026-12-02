@@ -2,6 +2,7 @@
 // Presenta los eventos YA normalizados por el servidor (GET
 // /api/ganaderia/animales/:id/timeline): nunca recalcula pesajes ni GMD
 // (vienen del motor canónico) y nunca muestra datos técnicos.
+import { TEXTO_MEDICION_NO_USADA } from './pesajesAnulacionModel.js';
 import { formatDias, formatDiferenciaKg, formatFecha, formatGmd } from './pesajesModel.js';
 
 export const TEXTO_CARGANDO_ACTIVIDAD = 'Cargando actividad…';
@@ -61,15 +62,17 @@ export function detallesEvento(evento) {
     // FASE 5B: la fecha/hora del evento es la del REGISTRO (hecho); la fecha
     // productiva del pesaje se muestra aparte.
     if (d.fechaPesaje) lineas.push(`Fecha del pesaje: ${formatFecha(d.fechaPesaje)}`);
-    if (d.vigente === false) {
-      // Anulado después: sin derivaciones (no cuenta en cálculos) y nunca un
-      // "Primer peso registrado" ficticio por no tener anterior.
+    // El servidor dice el papel del pesaje (estadoDerivacion): no tener
+    // derivaciones NO significa ser el primero. Estado desconocido: nada.
+    if (d.estadoDerivacion === 'ANULADO' || d.vigente === false) {
       lineas.push('Este pesaje fue anulado posteriormente.');
+    } else if (d.estadoDerivacion === 'MISMO_DIA_NO_USADO') {
+      lineas.push(TEXTO_MEDICION_NO_USADA);
     } else if (d.diasDesdeAnterior !== null && d.diasDesdeAnterior !== undefined) {
       lineas.push(`Diferencia: ${formatDiferenciaKg(d.diferenciaKg)}`);
       lineas.push(`Días desde el anterior: ${formatDias(d.diasDesdeAnterior)}`);
       lineas.push(`GMD: ${formatGmd(d.gmdKgDia)}`);
-    } else {
+    } else if (d.estadoDerivacion === 'PRIMER_PESAJE') {
       lineas.push('Primer peso registrado');
     }
     if (d.observaciones) lineas.push(`Observaciones: ${d.observaciones}`);

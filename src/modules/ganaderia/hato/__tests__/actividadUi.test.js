@@ -16,6 +16,8 @@ import {
   etiquetaTipoEvento,
   fechaEvento,
 } from '../actividadModel.js';
+import { construirHistorialPesajes } from '../../../../../server/services/ganaderia/pesajesService.js';
+import { construirTimelineAnimal } from '../../../../../server/services/ganaderia/timeline/timelineModelo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const HATO_DIR = path.resolve(__dirname, '..');
@@ -54,7 +56,8 @@ test('render de pesaje: diferencia, días, GMD ("Sin dato" el mismo día) y obse
   assert.deepEqual(detallesEvento(pesaje({ diferenciaKg: 5, diasDesdeAnterior: 1, gmdKgDia: 5, observaciones: null })), [
     'Diferencia: +5 kg', 'Días desde el anterior: 1 día', 'GMD: +5 kg/día',
   ]);
-  assert.deepEqual(detallesEvento(pesaje({ diferenciaKg: null, diasDesdeAnterior: null, gmdKgDia: null })), ['Primer peso registrado']);
+  assert.deepEqual(detallesEvento(pesaje({ estadoDerivacion: 'PRIMER_PESAJE', diferenciaKg: null, diasDesdeAnterior: null, gmdKgDia: null })), ['Primer peso registrado']);
+  assert.deepEqual(detallesEvento(pesaje({ diferenciaKg: null, diasDesdeAnterior: null, gmdKgDia: null })), [], 'sin estado explícito nunca se infiere que sea el primero');
   assert.deepEqual(detallesEvento({ tipo: 'ANIMAL_ANULADO', datos: { motivo: 'x' } }), [], 'anulación/corrección/QR: título + descripción del servidor');
 });
 
@@ -70,11 +73,24 @@ test('5B: PESAJE_REGISTRADO muestra la fecha del pesaje aparte de la fecha/hora 
   const e = { ...registrado5b({ diferenciaKg: 5, diasDesdeAnterior: 1, gmdKgDia: 5 }), fecha: '2026-10-21', hora: '08:15' };
   assert.equal(fechaEvento(e), '21/10/2026 · 08:15');
   assert.deepEqual(detallesEvento(e), ['Fecha del pesaje: 20/10/2026', 'Diferencia: +5 kg', 'Días desde el anterior: 1 día', 'GMD: +5 kg/día']);
-  assert.deepEqual(detallesEvento(registrado5b({ diferenciaKg: null, diasDesdeAnterior: null, gmdKgDia: null })), ['Fecha del pesaje: 20/10/2026', 'Primer peso registrado']);
+  assert.deepEqual(detallesEvento(registrado5b({ estadoDerivacion: 'PRIMER_PESAJE', diferenciaKg: null, diasDesdeAnterior: null, gmdKgDia: null })), ['Fecha del pesaje: 20/10/2026', 'Primer peso registrado']);
+});
+
+test('5B: 350 / 355 / 360 (motor y timeline reales) -> solo 350 es "Primer peso registrado"', () => {
+  const ps = (pesajeId, fecha, pesoKg, createdAt) => ({ pesajeId, fecha, pesoKg, metodo: 'BASCULA', origen: 'MANUAL', observaciones: null, createdAt, estadoRegistro: 'ACTIVO', anulacion: null });
+  const { historial } = construirHistorialPesajes({ animalId: '1', pesajes: [
+    ps('1', '2026-10-19', 350, '2026-10-20T02:31:05Z'), ps('2', '2026-10-20', 355, '2026-10-21T00:38:34Z'), ps('3', '2026-10-20', 360, '2026-10-21T04:03:05Z'),
+  ] });
+  const { eventos } = construirTimelineAnimal({ animal: { animalId: '1' }, pesajes: historial });
+  assert.deepEqual(eventos.map((e) => [e.datos.pesoKg, ...detallesEvento(e)]), [
+    [360, 'Fecha del pesaje: 20/10/2026', 'Diferencia: +10 kg', 'Días desde el anterior: 1 día', 'GMD: +10 kg/día'],
+    [355, 'Fecha del pesaje: 20/10/2026', 'No usada para GMD: existe una medición posterior el mismo día.'],
+    [350, 'Fecha del pesaje: 19/10/2026', 'Primer peso registrado'],
+  ]);
 });
 
 test('5B: registro de un pesaje anulado -> sin "Primer peso registrado", sin GMD/diferencias, sin insignia', () => {
-  const e = registrado5b({ estadoRegistro: 'ANULADO', anulacion: { anuladoEn: '2026-11-18T19:30:00.000000Z', motivo: 'Duplicado' }, vigente: false, diferenciaKg: null, diasDesdeAnterior: null, gmdKgDia: null, observaciones: 'QA' });
+  const e = registrado5b({ estadoRegistro: 'ANULADO', anulacion: { anuladoEn: '2026-11-18T19:30:00.000000Z', motivo: 'Duplicado' }, vigente: false, estadoDerivacion: 'ANULADO', diferenciaKg: null, diasDesdeAnterior: null, gmdKgDia: null, observaciones: 'QA' });
   const lineas = detallesEvento(e);
   assert.deepEqual(lineas, ['Fecha del pesaje: 20/10/2026', 'Este pesaje fue anulado posteriormente.', 'Observaciones: QA']);
   assert.ok(!lineas.some((l) => /Primer peso|GMD|Diferencia|Días desde/.test(l)));

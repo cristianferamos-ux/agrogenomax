@@ -132,6 +132,7 @@ describe('FASE 1D.2: línea de tiempo con Postgres real (RLS)', { skip: !dbAvail
     assert.ok(Math.abs(pes[0].datos.gmdKgDia - 16 / 30) < 1e-9);
     assert.equal(pes[1].datos.gmdKgDia, null);
     assert.equal(pes[1].datos.diasDesdeAnterior, null);
+    assert.deepEqual(pes.map((e) => e.datos.estadoDerivacion), ['CON_DERIVACION', 'MISMO_DIA_NO_USADO', 'PRIMER_PESAJE']);
     // FASE 5B: auditoría -- fecha/hora del REGISTRO (hoy); la productiva aparte.
     assert.equal(pes[1].datos.fechaPesaje, '2025-02-09');
     assert.equal(pes[1].fecha, HOY);

@@ -57,7 +57,7 @@ test('7/8/9/10. pesajes: hecho = created_at (Colombia), fechaPesaje aparte, deri
   assert.equal(p3.descripcion, '360 kg · Pesado en báscula');
   // FASE 5A: 360 (último del 20/10) frente a 350 (19/10): +10 kg en 1 día.
   assert.deepEqual(p3.datos, {
-    estadoRegistro: 'ACTIVO', anulacion: null, vigente: true,
+    estadoRegistro: 'ACTIVO', anulacion: null, vigente: true, estadoDerivacion: 'CON_DERIVACION',
     pesoKg: 360, metodo: 'BASCULA', origen: 'MANUAL', fechaPesaje: '2026-10-20',
     diferenciaKg: 10, diasDesdeAnterior: 1, gmdKgDia: 10, observaciones: null, registradoEn: '2026-10-21T04:03:05.038204Z',
   });
@@ -67,6 +67,30 @@ test('7/8/9/10. pesajes: hecho = created_at (Colombia), fechaPesaje aparte, deri
   assert.equal(p1.datos.diasDesdeAnterior, null);
   assert.equal(p1.datos.observaciones, 'QA FASE1A PESAJE');
   assert.equal(r.eventos.find((e) => e.id === 'pesaje:1').origen, 'animal_pesajes');
+});
+
+test('5B estadoDerivacion: 350 / 355 / 360 (AGX-000001) -> primer pesaje, mismo día no usado, con derivación', () => {
+  const r = tl({ pesajes: derivar([
+    ps(1, '2026-10-19', 350, '2026-10-20T02:31:05Z'),
+    ps(2, '2026-10-20', 355, '2026-10-21T00:38:34Z'),
+    ps(3, '2026-10-20', 360, '2026-10-21T04:03:05Z'),
+  ]) });
+  assert.deepEqual(ids(r).slice(0, 3), ['pesaje:3', 'pesaje:2', 'pesaje:1'], 'orden por created_at');
+  assert.deepEqual(
+    r.eventos.slice(0, 3).map(({ datos: d }) => [d.pesoKg, d.estadoDerivacion, d.diferenciaKg, d.diasDesdeAnterior, d.gmdKgDia]),
+    [[360, 'CON_DERIVACION', 10, 1, 10], [355, 'MISMO_DIA_NO_USADO', null, null, null], [350, 'PRIMER_PESAJE', null, null, null]],
+  );
+});
+
+test('5B estadoDerivacion: primer día con dos pesajes, retroactivo, anulado y motor sin dato', () => {
+  const estados = (filas) => Object.fromEntries(tl({ pesajes: derivar(filas) }).eventos.filter((e) => e.tipo === 'PESAJE_REGISTRADO').map((e) => [e.datos.pesoKg, e.datos.estadoDerivacion]));
+  assert.deepEqual(estados([ps(1, '2026-10-19', 300, '2026-10-19T15:00:00Z'), ps(2, '2026-10-19', 305, '2026-10-19T16:00:00Z')]), { 300: 'MISMO_DIA_NO_USADO', 305: 'PRIMER_PESAJE' });
+  assert.deepEqual(estados([ps(1, '2026-10-19', 300, '2026-10-19T15:00:00Z'), ps(2, '2026-10-01', 290, '2026-11-01T15:00:00Z')]), { 300: 'CON_DERIVACION', 290: 'PRIMER_PESAJE' });
+  // El primero anulado cede el puesto; anular el último del día devuelve el anterior a la serie.
+  assert.deepEqual(estados([anulado(ps(1, '2026-10-19', 300, '2026-10-19T15:00:00Z'), '2026-10-22T15:00:00Z', 'x'), ps(2, '2026-10-20', 310, '2026-10-20T15:00:00Z')]), { 300: 'ANULADO', 310: 'PRIMER_PESAJE' });
+  assert.deepEqual(estados([ps(1, '2026-10-19', 350, '2026-10-19T15:00:00Z'), ps(2, '2026-10-20', 355, '2026-10-20T15:00:00Z'), anulado(ps(3, '2026-10-20', 360, '2026-10-20T16:00:00Z'), '2026-10-22T15:00:00Z', 'x')]), { 350: 'PRIMER_PESAJE', 355: 'CON_DERIVACION', 360: 'ANULADO' });
+  const [sinDato] = tl({ pesajes: [ps(1, '2026-10-19', 300, '2026-10-19T15:00:00Z')] }).eventos;
+  assert.equal(sinDato.datos.estadoDerivacion, null, 'sin dato del motor no se afirma nada');
 });
 
 // FASE 5B: fila ANULADA con los campos que el servidor nunca debe exponer
@@ -101,7 +125,7 @@ test('5B.2/3/4/5 anulado => REGISTRADO + ANULADO, ids distintos, fechaPesaje y m
   assert.equal(reg.descripcion, '360 kg · Pesado en báscula');
   assert.deepEqual([reg.fecha, reg.hora], ['2026-10-21', '08:15']);
   assert.deepEqual(reg.datos, {
-    estadoRegistro: 'ANULADO', anulacion: { anuladoEn: '2026-11-18T19:30:00.000000Z', motivo: 'Error de digitación' }, vigente: false,
+    estadoRegistro: 'ANULADO', anulacion: { anuladoEn: '2026-11-18T19:30:00.000000Z', motivo: 'Error de digitación' }, vigente: false, estadoDerivacion: 'ANULADO',
     pesoKg: 360, metodo: 'BASCULA', origen: 'MANUAL', fechaPesaje: '2026-10-20',
     diferenciaKg: null, diasDesdeAnterior: null, gmdKgDia: null, observaciones: null, registradoEn: '2026-10-21T13:15:00.000000Z',
   });

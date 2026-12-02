@@ -293,6 +293,17 @@ function textoFechaCalendario(fecha) {
   return f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : 'sin fecha';
 }
 
+// FASE 5B: papel del pesaje en la serie productiva, según el motor canónico.
+// Explícito para que la UI no lo adivine por la ausencia de derivaciones: una
+// medición previa del mismo día tampoco las tiene y no es el primer pesaje.
+// null = el motor no lo indicó (no se afirma nada).
+function estadoDerivacionPesaje(p) {
+  if (p.estadoRegistro === 'ANULADO') return 'ANULADO';
+  if (p.representativoDelDia === false) return 'MISMO_DIA_NO_USADO';
+  if (p.representativoDelDia !== true) return null;
+  return p.diasDesdeAnterior === null || p.diasDesdeAnterior === undefined ? 'PRIMER_PESAJE' : 'CON_DERIVACION';
+}
+
 // FASE 5B: hecho "pesaje registrado" (instante = created_at). Existe para
 // TODA fila, también si después se anuló: la anulación es OTRO hecho
 // (eventoAnulacionPesaje) y nunca reemplaza ni marca este. Las derivaciones
@@ -314,6 +325,7 @@ function eventoPesaje(p) {
         ? null
         : { anuladoEn: p.anulacion?.anuladoEn ?? null, motivo: textoSeguro(p.anulacion?.motivo, 500) },
       vigente,
+      estadoDerivacion: estadoDerivacionPesaje(p),
       pesoKg: p.pesoKg,
       metodo: p.metodo,
       origen: p.origen,
