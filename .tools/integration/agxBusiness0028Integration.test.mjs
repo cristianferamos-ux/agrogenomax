@@ -167,7 +167,7 @@ describe('0028 animal_pesajes anulación (integración real)', { skip }, () => {
     const antes = await ledger(urlA);
     assert.equal(antes.length, 28);
     assert.equal(antes.at(-1).version, 27);
-    const logs = await run(['up'], urlA);
+    const logs = await run(['up', '--version', '28'], urlA);
     assert.ok(logs.some((l) => l.includes(UP)), logs.join('\n'));
     const despues = await ledger(urlA);
     assert.equal(despues.length, 29);

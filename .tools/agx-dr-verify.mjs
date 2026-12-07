@@ -134,17 +134,47 @@ async function inOrg(client, org, fn) {
   }
 }
 
+/** FASE 6A.1 (0029): una fila por tabla sanitaria; diagnóstico cerrado y aplicación anulada. */
+async function seedSanidad(c, org, animal) {
+  const op = () => crypto.randomUUID();
+  const hash = () => `v1:${crypto.randomBytes(32).toString('hex')}`;
+  const actor = op();
+  const producto = (await c.query(
+    `insert into agx.sanidad_productos (organizacion_id, tipo, nombre_comercial, retiro_carne_dias, creado_por, actualizado_por, client_operation_id, intent_hash)
+     values ($1, 'MEDICAMENTO', 'Producto fixture DR', 28, $2, $2, $3, $4) returning producto_id`, [org, actor, op(), hash()])).rows[0].producto_id;
+  const diagnostico = (await c.query(
+    `insert into agx.sanidad_diagnosticos (organizacion_id, animal_id, fecha_diagnostico, diagnostico, responsable, registrado_por, client_operation_id, intent_hash)
+     values ($1, $2, '2026-10-01', 'Fixture', 'Fixture DR', $3, $4, $5) returning diagnostico_id`, [org, animal, actor, op(), hash()])).rows[0].diagnostico_id;
+  const tratamiento = (await c.query(
+    `insert into agx.sanidad_tratamientos (organizacion_id, animal_id, diagnostico_id, motivo, producto_id, producto_nombre, dosis, unidad, via, fecha_inicio,
+       responsable, registrado_por, client_operation_id, intent_hash)
+     values ($1, $2, $3, 'Fixture', $4, 'Producto fixture DR', 5, 'ML', 'ORAL', '2026-10-01', 'Fixture DR', $5, $6, $7) returning tratamiento_id`,
+    [org, animal, diagnostico, producto, actor, op(), hash()])).rows[0].tratamiento_id;
+  await c.query(
+    `insert into agx.sanidad_aplicaciones (organizacion_id, animal_id, tipo, tratamiento_id, producto_id, producto_nombre, dosis, unidad, via, fecha_aplicacion,
+       retiro_carne_dias, retiro_carne_dias_producto, retiro_carne_origen, responsable, registrado_por, client_operation_id, intent_hash)
+     values ($1, $2, 'MEDICAMENTO', $3, $4, 'Producto fixture DR', 5, 'ML', 'ORAL', '2026-10-01', 28, 28, 'PRODUCTO', 'Fixture DR', $5, $6, $7)`,
+    [org, animal, tratamiento, producto, actor, op(), hash()]);
+  await c.query(
+    `update agx.sanidad_diagnosticos set cierre_resultado = 'RESUELTO', cierre_fecha = '2026-10-05', cierre_por = $2, cierre_at = now(),
+       cierre_client_operation_id = $3 where diagnostico_id = $1`, [diagnostico, actor, op()]);
+  await c.query(
+    `update agx.sanidad_aplicaciones set estado_registro = 'ANULADO', anulado_por = $2, anulado_at = now(), motivo_anulacion = 'Fixture',
+       anulacion_client_operation_id = $3 where tratamiento_id = $1`, [tratamiento, actor, op()]);
+}
+
 async function seedBusiness(cluster, appPassword) {
   await withClient(cluster, { user: 'agx_app', password: appPassword }, async (c) => {
     for (const [org, nombre, visual] of [[ORG_A, 'Predio fixture A', 'A-001'], [ORG_B, 'Predio fixture B', 'B-001']]) {
       await c.query('begin');
       await c.query("select set_config('app.current_org_id', $1, true)", [org]);
       const { rows } = await c.query('insert into agx.predios (organizacion_id, nombre_predio) values ($1, $2) returning predio_id', [org, nombre]);
-      await c.query(
+      const animal = (await c.query(
         `insert into agx.animales (organizacion_id, predio_id, sexo, numero_visual, client_operation_id, creation_intent_hash)
-         values ($1, $2, 'HEMBRA', $3, $4, $5)`,
+         values ($1, $2, 'HEMBRA', $3, $4, $5) returning animal_id`,
         [org, rows[0].predio_id, visual, crypto.randomUUID(), `v1:${crypto.randomBytes(32).toString('hex')}`],
-      );
+      )).rows[0].animal_id;
+      await seedSanidad(c, org, animal);
       await c.query('commit');
     }
   });
@@ -196,12 +226,26 @@ async function smokeBusiness(dst, appPassword) {
       check('business: mover fila a otra organización rechazado por RLS', (await expectError(c, 'update agx.predios set organizacion_id = $1', '42501', [ORG_B])) === true);
       check('business: DELETE sin privilegio (predios)', (await expectError(c, 'delete from agx.predios', '42501')) === true);
       check('business: UPDATE de columna no concedida (animales.organizacion_id)', (await expectError(c, 'update agx.animales set organizacion_id = organizacion_id', '42501')) === true);
+      const san = (await c.query(`select (select count(*) from agx.sanidad_productos)::int as p, (select count(*) from agx.sanidad_diagnosticos)::int as d,
+        (select count(*) from agx.sanidad_tratamientos)::int as t, (select count(*) from agx.sanidad_aplicaciones)::int as a`)).rows[0];
+      check('business: sanidad restaurada y aislada por tenant (1 fila por tabla)', [san.p, san.d, san.t, san.a].every((n) => n === 1), JSON.stringify(san));
+      check('business: DELETE sin privilegio (sanidad_aplicaciones)', (await expectError(c, 'delete from agx.sanidad_aplicaciones', '42501')) === true);
+      check('business: guard restaurado (aplicación ANULADA inmutable)', (await expectError(c, "update agx.sanidad_aplicaciones set motivo_anulacion = 'x'", '23514')) === true);
+      check('business: guard restaurado (cierre único)', (await expectError(c, "update agx.sanidad_diagnosticos set cierre_observaciones = 'x'", '23514')) === true);
+      for (const [t, pk] of [['productos', 'producto_id'], ['diagnosticos', 'diagnostico_id'], ['tratamientos', 'tratamiento_id'], ['aplicaciones', 'aplicacion_id']]) {
+        check(`business: secuencia restaurada (sanidad_${t})`, Number((await c.query(`select nextval('agx.sanidad_${t}_${pk}_seq') as n`)).rows[0].n) === 3);
+      }
       check('business: agx_app no lee agx_meta', (await expectError(c, 'select count(*) from agx_meta.schema_migrations', '42501')) === true);
       check('business: agx_app no escribe agx_meta', (await expectError(c, "insert into agx_meta.schema_migrations (version, filename, checksum_sha256, kind, runner_version) values (9999, '9999_x.sql', repeat('0', 64), 'aplicada', 'x')", '42501')) === true);
       check('business: agx_app sin acceso a lotes QR', (await expectError(c, 'select count(*) from agx.qr_lotes', '42501')) === true);
     });
   });
   await withClient(dst, {}, async (c) => {
+    for (const t of ['productos', 'diagnosticos', 'tratamientos', 'aplicaciones']) {
+      await c.query('begin');
+      check(`business: guard sin DELETE restaurado, también superusuario (sanidad_${t})`, (await expectError(c, `delete from agx.sanidad_${t}`, '23514')) === true);
+      await c.query('rollback');
+    }
     // Una fila por migración UP del repo (0000..última): el origen se construyó con --fresh.
     const esperadas = listMigrations(path.join(ROOT, TARGETS.business.dir), 'business').length;
     const n = Number((await c.query('select count(*) from agx_meta.schema_migrations')).rows[0].count);
