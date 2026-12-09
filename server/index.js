@@ -36,6 +36,8 @@ import createGanaderiaAnimalTimelineRouter from './routes/ganaderiaAnimalTimelin
 import createGanaderiaAnimalCierreRouter from './routes/ganaderiaAnimalCierre.js';
 import createGanaderiaAnimalReproduccionRouter from './routes/ganaderiaAnimalReproduccion.js';
 import createGanaderiaReproduccionRouter from './routes/ganaderiaReproduccion.js';
+import createGanaderiaAnimalSanidadRouter from './routes/ganaderiaAnimalSanidad.js';
+import createGanaderiaSanidadRouter from './routes/ganaderiaSanidad.js';
 import createGanaderiaAdminQrRouter from './routes/ganaderiaAdminQr.js';
 import createGanaderiaSyncRouter from './routes/ganaderiaSync.js';
 import createGanaderiaCatalogoRazasRouter from './routes/ganaderiaCatalogoRazas.js';
@@ -356,6 +358,26 @@ app.use(
 app.use(
   '/api/ganaderia/reproduccion',
   createGanaderiaReproduccionRouter({
+    appEnv: appConfig.appEnv,
+    csrfServerSecret: process.env.AGX_CSRF_SERVER_SECRET,
+    allowedOrigins: appConfig.cors.allowedOrigins,
+  }),
+);
+// FASE 6A.2: sanidad individual (agx.sanidad_*, 0029) en Postgres-AGX-Business.
+// Sesión con organización + CSRF + RBAC central; el router por animal va ANTES
+// del router de animales. Nunca los legacy /api/vacunaciones ni /api/tratamientos.
+app.use(
+  '/api/ganaderia/animales/:animalId/sanidad',
+  createGanaderiaAnimalSanidadRouter({
+    appEnv: appConfig.appEnv,
+    csrfServerSecret: process.env.AGX_CSRF_SERVER_SECRET,
+    allowedOrigins: appConfig.cors.allowedOrigins,
+  }),
+);
+// Catálogo sanitario de la organización: leer = 4 roles; gestionar = owner/admin.
+app.use(
+  '/api/ganaderia/sanidad',
+  createGanaderiaSanidadRouter({
     appEnv: appConfig.appEnv,
     csrfServerSecret: process.env.AGX_CSRF_SERVER_SECRET,
     allowedOrigins: appConfig.cors.allowedOrigins,

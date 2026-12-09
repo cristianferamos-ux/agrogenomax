@@ -29,6 +29,8 @@ import createGanaderiaAnimalTimelineRouter from '../ganaderiaAnimalTimeline.js';
 import createGanaderiaAnimalCierreRouter from '../ganaderiaAnimalCierre.js';
 import createGanaderiaAnimalReproduccionRouter from '../ganaderiaAnimalReproduccion.js';
 import createGanaderiaReproduccionRouter from '../ganaderiaReproduccion.js';
+import createGanaderiaAnimalSanidadRouter from '../ganaderiaAnimalSanidad.js';
+import createGanaderiaSanidadRouter from '../ganaderiaSanidad.js';
 import createGanaderiaSyncRouter from '../ganaderiaSync.js';
 import createGanaderiaCatalogoRazasRouter from '../ganaderiaCatalogoRazas.js';
 import { getAgxAuthPool, __resetAgxAuthPoolForTests } from '../../db/agxAuthPool.js';
@@ -64,6 +66,8 @@ const MOUNTS = [
   ['/animales/:animalId/muerte', createGanaderiaAnimalCierreRouter({ ...CONFIG, tipo: 'MUERTE' })],
   ['/animales/:animalId/reproduccion', createGanaderiaAnimalReproduccionRouter(CONFIG)],
   ['/reproduccion', createGanaderiaReproduccionRouter(CONFIG)],
+  ['/animales/:animalId/sanidad', createGanaderiaAnimalSanidadRouter(CONFIG)],
+  ['/sanidad', createGanaderiaSanidadRouter(CONFIG)],
   ['/animales/:animalId/reporte-productivo.pdf', createGanaderiaAnimalReporteRouter(CONFIG)],
   ['/animales/:animalId/qr', createGanaderiaAnimalQrRouter(CONFIG)],
   ['/qr', createGanaderiaQrRouter(CONFIG)],
@@ -103,6 +107,18 @@ const ESCRITURAS = [
   ['POST', '/animales/1/reproduccion/eventos', OP],
   ['POST', '/animales/1/reproduccion/eventos/7/anular', ADM],
   ['POST', '/animales/1/reproduccion/eventos/7/corregir', ADM],
+  // Sanidad (FASE 6A.2): registrar y cerrar = operación; anular = administración
+  ['POST', '/animales/1/sanidad/diagnosticos', OP],
+  ['POST', '/animales/1/sanidad/diagnosticos/7/cerrar', OP],
+  ['POST', '/animales/1/sanidad/diagnosticos/7/anular', ADM],
+  ['POST', '/animales/1/sanidad/tratamientos', OP],
+  ['POST', '/animales/1/sanidad/tratamientos/7/cerrar', OP],
+  ['POST', '/animales/1/sanidad/tratamientos/7/anular', ADM],
+  ['POST', '/animales/1/sanidad/aplicaciones', OP],
+  ['POST', '/animales/1/sanidad/aplicaciones/7/anular', ADM],
+  // Catálogo sanitario: gestionar = administración (el operador NO lo administra)
+  ['POST', '/sanidad/productos', ADM],
+  ['PATCH', '/sanidad/productos/7', ADM],
   // Predios (incluye búsquedas del flujo de alta)
   ['POST', '/predios', ADM],
   ['POST', '/predios/buscar-por-coordenadas', ADM],
@@ -150,6 +166,8 @@ const LECTURAS = [
   '/animales/1/reporte-productivo.pdf', '/animales/1/qr', '/qr/chapetas', '/qr/codigo/AGX-000001',
   '/animales/1/reproduccion', '/animales/1/reproduccion/estado',
   '/reproduccion/resumen', '/reproduccion/animales',
+  '/animales/1/sanidad', '/animales/1/sanidad/diagnosticos', '/animales/1/sanidad/tratamientos',
+  '/animales/1/sanidad/aplicaciones', '/sanidad/productos',
   '/predios', P, `${P}/potreros`, POT, `${POT}/ficha-productiva`, `${POT}/capacidad-pastoreo`,
   `${POT}/contexto-agroclimatico`, `${POT}/recomendacion-pastoreo`, `${POT}/descanso-reentrada`,
   `${CIC}/actual`, `${CIC}/historial`, `${CIC}/estado-operativo`, '/catalogo-pasturas',
@@ -292,7 +310,8 @@ describe('FASE 3A: matriz RBAC de escrituras /api/ganaderia/*', () => {
 const norm = (p) => p
   .replace('/predios/:predioId/potreros/:potreroId', POT)
   .replace('/predios/:predioId', P)
-  .replace(/:cicloId/g, '5').replace(/:eventoId/g, '7').replace(/:pesajeId/g, '7').replace(/:animalId/g, '1').replace(':codigo', 'AGX-000001');
+  .replace(/:cicloId/g, '5').replace(/:eventoId/g, '7').replace(/:pesajeId/g, '7')
+  .replace(/:(diagnosticoId|tratamientoId|aplicacionId|productoId)/g, '7').replace(/:animalId/g, '1').replace(':codigo', 'AGX-000001');
 // Únicas rutas POST abiertas a los 4 roles: previews de cálculo que NUNCA persisten.
 // FASE 3B: POST de LECTURA (con rol de lectura explícito), no es un preview.
 const LECTURAS_POST = new Set(['POST /qr/resolver']);
@@ -331,7 +350,9 @@ describe('FASE 3A: inventario de rutas /api/ganaderia/*', () => {
   });
 
   test('la matriz probada cubre exactamente todas las escrituras inventariadas', () => {
-    const inventariadas = inventario().filter((f) => f.method === 'POST').map((f) => `POST ${norm(f.path)}`).sort();
+    // FASE 6A.2: también PATCH (catálogo sanitario).
+    const inventariadas = inventario().filter((f) => f.method !== 'GET' && f.method !== 'HEAD')
+      .map((f) => `${f.method} ${norm(f.path)}`).sort();
     const probadas = ESCRITURAS.map(([m, p]) => `${m} ${p}`).sort();
     assert.deepEqual(inventariadas, probadas);
   });

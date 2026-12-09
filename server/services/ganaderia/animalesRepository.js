@@ -14,6 +14,7 @@ import { isCategoriaCompatibleConSexo } from './categoriaSexoCompat.js';
 import { validateAnimalConsistency } from './animalValidation.js';
 import { assertCorreccionCompatibleConReproduccionEnTx } from './reproduccionRepository.js';
 import { assertCorreccionCompatibleConPesajesEnTx } from './pesajesRepository.js';
+import { assertCorreccionCompatibleConSanidadEnTx } from './sanidadRepository.js';
 
 const NUMERO_VISUAL_UNIQUE_CONSTRAINT = 'animales_org_numero_visual_activo_key';
 const CLIENT_OPERATION_UNIQUE_CONSTRAINT = 'animales_org_client_operation_key';
@@ -484,6 +485,13 @@ export async function corregirAnimal(
     // FASE 5A.1b: nacimiento/ingreso nunca posteriores al primer pesaje ACTIVO
     // (los ANULADOS no restringen; nunca se tocan pesajes para permitirlo).
     await assertCorreccionCompatibleConPesajesEnTx(client, animalId, {
+      fechaNacimiento: merged.fechaNacimiento,
+      fechaIngreso: merged.fechaIngreso,
+      cambiaFechaNacimiento: changedKeys.includes('fechaNacimiento'),
+      cambiaFechaIngreso: changedKeys.includes('fechaIngreso'),
+    });
+    // FASE 6A.2: idem frente al primer registro sanitario ACTIVO.
+    await assertCorreccionCompatibleConSanidadEnTx(client, animalId, {
       fechaNacimiento: merged.fechaNacimiento,
       fechaIngreso: merged.fechaIngreso,
       cambiaFechaNacimiento: changedKeys.includes('fechaNacimiento'),

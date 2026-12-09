@@ -250,5 +250,11 @@
   "server/services/ganaderia/__tests__/reproduccionAnalitica.test.js",
   "server/routes/__tests__/ganaderiaReproduccionAnaliticaAuth.test.js",
   "server/services/__tests__/reproduccionAnaliticaIntegration.test.js",
-  "src/modules/ganaderia/reproduccion/__tests__/analiticaUi.test.js"
+  "src/modules/ganaderia/reproduccion/__tests__/analiticaUi.test.js",
+  "server/services/ganaderia/__tests__/sanidadRegistro.test.js",
+  "server/services/ganaderia/__tests__/sanidadValidation.test.js",
+  "server/routes/__tests__/ganaderiaSanidadAuth.test.js",
+  "server/services/__tests__/sanidadIntegration.test.js",
+  "server/services/__tests__/sanidadRutaIntegration.test.js",
+  "server/services/ganaderia/__tests__/sanidadSnapshotFuente.test.js"
 ]
