@@ -12,6 +12,8 @@
 import { withOrganizacionTransaction } from '../../db/agxBusinessPool.js';
 import { fetchAnimal, revocarChapetaActivaEnTx } from './animalesRepository.js';
 import { TIPOS_CIERRE, errorAnimalCerrado } from './cierreValidation.js';
+import { reglaCierreAnimalContraSanidad } from './engine/sanidadRegistro.js';
+import { ultimoHechoSanitarioActivoEnTx } from './sanidadRepository.js';
 
 const CLIENT_OPERATION_UNIQUE_CONSTRAINT = 'animales_org_cierre_client_operation_key';
 
@@ -148,6 +150,9 @@ export async function registrarCierreIdempotente(organizacionId, animalId, value
       [animalId],
     );
     validarFechaMinima({ ...row, ultimo_pesaje_fecha: ultimo.rows[0]?.fecha ?? null }, value, config.campoFecha);
+    // FASE 6A.2: tampoco antes del último hecho sanitario ACTIVO (hecho o cierre).
+    const sanitario = reglaCierreAnimalContraSanidad(value.fecha, await ultimoHechoSanitarioActivoEnTx(client, animalId), config.campoFecha);
+    if (sanitario) throw semanticError(sanitario.code, sanitario.status, sanitario.message);
 
     try {
       await client.query(

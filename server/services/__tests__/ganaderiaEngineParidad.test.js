@@ -18,10 +18,12 @@ import { CAMPOS_EVENTO, validateEventoReproductivo } from '../ganaderia/reproduc
 const leer = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 const ARCHIVOS = ['fechas.js', 'pesajes.js', 'alertasPesajes.js'];
-const CABECERA_DERIVADO = [
+// FASE 6A.2: sanidadRegistro.js sigue el mismo patrón de archivo derivado.
+const DERIVADOS = ['reproduccion.js', 'sanidadRegistro.js'];
+const cabeceraDerivado = (archivo) => [
   '// ARCHIVO DERIVADO — NO EDITAR DIRECTAMENTE.',
   '// Fuente canónica:',
-  '// shared/ganaderia/engine/reproduccion.js',
+  `// shared/ganaderia/engine/${archivo}`,
   '//',
   '',
 ].join('\n');
@@ -36,22 +38,25 @@ for (const archivo of ARCHIVOS) {
   });
 }
 
-test('server/services/ganaderia/engine/reproduccion.js es derivado: cabecera exacta + fuente idéntica', () => {
-  const copia = leer('../ganaderia/engine/reproduccion.js');
-  assert.ok(copia.startsWith(CABECERA_DERIVADO), 'Falta la cabecera de archivo derivado en la copia del servidor.');
-  assert.equal(
-    copia.slice(CABECERA_DERIVADO.length),
-    leer('../../../shared/ganaderia/engine/reproduccion.js'),
-    'Copia desincronizada: editar shared/ganaderia/engine/reproduccion.js y regenerar la copia (cabecera + fuente).',
-  );
-});
+for (const archivo of DERIVADOS) {
+  test(`server/services/ganaderia/engine/${archivo} es derivado: cabecera exacta + fuente idéntica`, () => {
+    const copia = leer(`../ganaderia/engine/${archivo}`);
+    const cabecera = cabeceraDerivado(archivo);
+    assert.ok(copia.startsWith(cabecera), 'Falta la cabecera de archivo derivado en la copia del servidor.');
+    assert.equal(
+      copia.slice(cabecera.length),
+      leer(`../../../shared/ganaderia/engine/${archivo}`),
+      `Copia desincronizada: editar shared/ganaderia/engine/${archivo} y regenerar la copia (cabecera + fuente).`,
+    );
+  });
 
-test('la fuente canónica no lleva la cabecera de archivo derivado', () => {
-  assert.doesNotMatch(leer('../../../shared/ganaderia/engine/reproduccion.js'), /ARCHIVO DERIVADO/);
-});
+  test(`la fuente canónica ${archivo} no lleva la cabecera de archivo derivado`, () => {
+    assert.doesNotMatch(leer(`../../../shared/ganaderia/engine/${archivo}`), /ARCHIVO DERIVADO/);
+  });
+}
 
 test('la copia del servidor no importa nada fuera de su carpeta', () => {
-  for (const archivo of [...ARCHIVOS, 'reproduccion.js']) {
+  for (const archivo of [...ARCHIVOS, ...DERIVADOS]) {
     const imports = [...leer(`../ganaderia/engine/${archivo}`).matchAll(/from '([^']+)'/g)].map((m) => m[1]);
     assert.ok(imports.every((spec) => spec.startsWith('./')), `${archivo}: ${imports.join(', ')}`);
   }
