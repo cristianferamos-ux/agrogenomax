@@ -256,5 +256,7 @@
   "server/routes/__tests__/ganaderiaSanidadAuth.test.js",
   "server/services/__tests__/sanidadIntegration.test.js",
   "server/services/__tests__/sanidadRutaIntegration.test.js",
-  "server/services/ganaderia/__tests__/sanidadSnapshotFuente.test.js"
+  "server/services/ganaderia/__tests__/sanidadSnapshotFuente.test.js",
+  "src/modules/ganaderia/sanidad/__tests__/sanidadUi.test.js",
+  "src/modules/ganaderia/sanidad/__tests__/sanidadCatalogoUi.test.js"
 ]

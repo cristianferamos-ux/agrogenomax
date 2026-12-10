@@ -12,6 +12,8 @@ import OfflineSyncPage from './offline/OfflineSyncPage.jsx';
 import PrediosPage from './predios/PrediosPage.jsx';
 import ReproduccionAnaliticaPage from './reproduccion/ReproduccionAnaliticaPage.jsx';
 import ReproduccionTableroPage from './reproduccion/ReproduccionTableroPage.jsx';
+// FASE 6B: catálogo sanitario de la organización (consulta: 4 roles; gestión: owner/admin).
+import SanidadCatalogoPage from './sanidad/SanidadCatalogoPage.jsx';
 
 function ComingSoon({ title }) {
   return (
@@ -57,6 +59,7 @@ export default function GanaderiaApp() {
           <Route path="animales" element={<HatoListaPage />} />
           <Route path="reproduccion" element={<ReproduccionTableroPage />} />
           <Route path="reproduccion/analitica" element={<ReproduccionAnaliticaPage />} />
+          <Route path="sanidad/productos" element={<SanidadCatalogoPage />} />
           <Route path="animales/nuevo" element={<HatoRegistroPage />} />
           <Route path="animales/listado" element={<Navigate to="/ganaderia/animales" replace />} />
           <Route path="animales/:animalId" element={<HatoDetallePage />} />
