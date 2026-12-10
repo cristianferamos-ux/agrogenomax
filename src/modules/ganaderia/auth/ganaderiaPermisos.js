@@ -34,6 +34,10 @@ export const CAPACIDADES = Object.freeze({
   // Reproducción (FASE 4B)
   registrarReproduccion: OPERACION, // nuevo evento reproductivo
   administrarReproduccion: ADMINISTRACION, // anular / corregir evento reproductivo
+  // Sanidad individual (FASE 6B, backend 6A.2)
+  registrarSanidad: OPERACION, // diagnóstico / tratamiento / aplicación + cerrar diagnóstico o tratamiento
+  administrarSanidad: ADMINISTRACION, // anular diagnóstico / tratamiento / aplicación
+  gestionarCatalogoSanidad: ADMINISTRACION, // crear / editar / archivar / restaurar productos sanitarios
   // Estructura territorial
   editarPredio: ADMINISTRACION, // crear / archivar / restaurar
   editarPotrero: ADMINISTRACION, // crear / archivar / restaurar / ficha productiva
@@ -74,6 +78,9 @@ export const canDarBajaQr = (rol) => puede(rol, 'darBajaQr');
 export const canCerrarAnimal = (rol) => puede(rol, 'cerrarAnimal');
 export const canRegistrarReproduccion = (rol) => puede(rol, 'registrarReproduccion');
 export const canAdministrarReproduccion = (rol) => puede(rol, 'administrarReproduccion');
+export const canRegistrarSanidad = (rol) => puede(rol, 'registrarSanidad');
+export const canAdministrarSanidad = (rol) => puede(rol, 'administrarSanidad');
+export const canGestionarCatalogoSanidad = (rol) => puede(rol, 'gestionarCatalogoSanidad');
 export const canEditarPredio = (rol) => puede(rol, 'editarPredio');
 export const canEditarPotrero = (rol) => puede(rol, 'editarPotrero');
 export const canOperarCiclo = (rol) => puede(rol, 'operarCiclo');

@@ -30,6 +30,10 @@
 // FASE 4B: pestaña "Reproducción" (HatoReproduccionPanel, backend 4A). Como
 // Actividad, se monta al abrirla y queda montada; cada evento registrado,
 // anulado o corregido marca la Actividad para recargarla.
+//
+// FASE 6B: pestaña "Sanidad" (HatoSanidadPanel, backend 6A.2): diagnósticos,
+// tratamientos y aplicaciones, solo online. Se monta al abrirla y queda
+// montada. No alimenta la Actividad (sin timeline sanitario todavía).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import GanaderiaBackLink from '../components/GanaderiaBackLink.jsx';
@@ -39,6 +43,7 @@ import HatoQrPanel from './HatoQrPanel.jsx';
 import HatoPesajesPanel from './HatoPesajesPanel.jsx';
 import HatoActividadPanel from './HatoActividadPanel.jsx';
 import HatoReproduccionPanel from './HatoReproduccionPanel.jsx';
+import HatoSanidadPanel from '../sanidad/HatoSanidadPanel.jsx';
 import HatoCierreAnimal from './HatoCierreAnimal.jsx';
 import { ETIQUETAS_ESTADO_REGISTRO, ETIQUETAS_SITUACION, bloqueSituacion, situacionDe } from './cierreModel.js';
 import { useGanaderiaPermisos } from '../auth/useGanaderiaPermisos.js';
@@ -90,6 +95,7 @@ const PESTANAS = Object.freeze([
   { id: 'resumen', label: 'Resumen' },
   { id: 'pesajes', label: 'Pesajes' },
   { id: 'reproduccion', label: 'Reproducción' },
+  { id: 'sanidad', label: 'Sanidad' },
   { id: 'actividad', label: 'Actividad' },
 ]);
 
@@ -193,12 +199,14 @@ export default function HatoDetallePage() {
   const [pestana, setPestana] = useState(pestanaInicial);
   const [actividadAbierta, setActividadAbierta] = useState(pestanaInicial === 'actividad');
   const [reproduccionAbierta, setReproduccionAbierta] = useState(pestanaInicial === 'reproduccion');
+  const [sanidadAbierta, setSanidadAbierta] = useState(pestanaInicial === 'sanidad');
   const [actividadVersion, setActividadVersion] = useState(0);
   const marcarActividad = useCallback(() => setActividadVersion((v) => v + 1), []);
   const cambiarPestana = useCallback((id) => {
     setPestana(id);
     if (id === 'actividad') setActividadAbierta(true);
     if (id === 'reproduccion') setReproduccionAbierta(true);
+    if (id === 'sanidad') setSanidadAbierta(true);
   }, []);
 
   // silencioso (FASE 1B): refresca la ficha sin pasar por "cargando" (tras
@@ -462,6 +470,12 @@ export default function HatoDetallePage() {
                 syncNow={offline.syncNow}
                 onCambio={marcarActividad}
               />
+            </div>
+          ) : null}
+
+          {modo === 'ver' && !esLocal && sanidadAbierta ? (
+            <div role="tabpanel" id="ficha-panel-sanidad" aria-labelledby="ficha-tab-sanidad" tabIndex={0} hidden={pestana !== 'sanidad'}>
+              <HatoSanidadPanel key={claveFicha} animal={animal} visible={pestana === 'sanidad'} online={offline.online} />
             </div>
           ) : null}
 

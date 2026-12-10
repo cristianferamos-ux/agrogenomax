@@ -44,9 +44,10 @@ import { estadoPesajePendiente, mensajeBloqueoPesaje } from '../../hato/pesajesO
 import { accionesCierre } from '../../hato/cierreModel.js';
 import { messageForError } from '../../hato/hatoFormModel.js';
 
-const OPERATIVAS = ['crearAnimal', 'registrarPesaje', 'asociarQr', 'operarCiclo', 'planificarPastoreo', 'registrarReproduccion'];
+const OPERATIVAS = ['crearAnimal', 'registrarPesaje', 'asociarQr', 'operarCiclo', 'planificarPastoreo', 'registrarReproduccion', 'registrarSanidad'];
 const ADMINISTRATIVAS = ['corregirAnimal', 'anularAnimal', 'reemplazarQr', 'darBajaQr', 'cerrarAnimal',
-  'editarPredio', 'editarPotrero', 'administrarCiclo', 'crearCatalogoPersonalizado', 'administrarReproduccion', 'anularPesaje'];
+  'editarPredio', 'editarPotrero', 'administrarCiclo', 'crearCatalogoPersonalizado', 'administrarReproduccion', 'anularPesaje',
+  'administrarSanidad', 'gestionarCatalogoSanidad'];
 
 // ---------------------------------------------------------------------------
 // Matriz
