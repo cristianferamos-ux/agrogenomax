@@ -120,7 +120,13 @@ function failureResult(status, errorCode, failure) {
   return { ok: false, status, data: { error: errorCode }, failure };
 }
 
-export async function postWithCsrf(path, { body, headers } = {}) {
+export function postWithCsrf(path, options = {}) {
+  return sendWithCsrf('POST', path, options);
+}
+
+// FASE 6B: mismo flujo (CSRF, sesión, rol, sin reintentos) para PATCH
+// (catálogo sanitario: PATCH /api/ganaderia/sanidad/productos/:id).
+async function sendWithCsrf(method, path, { body, headers } = {}) {
   let csrfToken;
   try {
     csrfToken = await fetchCsrfToken();
@@ -136,7 +142,7 @@ export async function postWithCsrf(path, { body, headers } = {}) {
   }
 
   const init = {
-    method: 'POST',
+    method,
     credentials: 'include',
     headers: buildHeaders(headers, csrfToken),
   };
@@ -171,6 +177,13 @@ export async function postWithCsrf(path, { body, headers } = {}) {
 
 export function postJsonWithCsrf(path, body) {
   return postWithCsrf(path, {
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export function patchJsonWithCsrf(path, body) {
+  return sendWithCsrf('PATCH', path, {
     body: JSON.stringify(body),
     headers: { 'Content-Type': 'application/json' },
   });

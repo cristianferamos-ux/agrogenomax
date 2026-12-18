@@ -1599,3 +1599,49 @@
   margin: 0 0 0.35rem;
   font-weight: 700;
 }
+
+/* FASE 6B -- Sanidad (pestaña de la ficha + catálogo sanitario). Reutiliza
+   gan-repro-* (historial, badges, detalle, formulario) y solo agrega lo
+   propio: colores de estado sanitario, secciones y fieldsets. */
+.gan-sanidad-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.gan-sanidad-seccion { margin-top: 1.25rem; }
+.gan-sanidad-seccion > .gan-actividad-cabecera h4 { margin: 0; }
+.gan-sanidad-aviso { margin: 0.35rem 0; }
+.gan-sanidad-fieldset {
+  border: 1px solid rgba(167, 179, 194, 0.25);
+  border-radius: 10px;
+  padding: 0.75rem;
+  margin: 0.75rem 0;
+  min-width: 0;
+}
+.gan-sanidad-fieldset legend { padding: 0 0.35rem; color: #a7b3c2; font-size: 0.85rem; }
+.gan-sanidad-fieldset .gan-segment { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.5rem; }
+.gan-sanidad-fieldset .gan-segment label { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+.gan-sanidad-snapshot { opacity: 0.9; }
+.gan-sanidad-retiro { margin-top: 0.5rem; }
+.gan-sanidad-filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+  margin: 1rem 0;
+}
+.gan-sanidad-badge-activo,
+.gan-sanidad-badge-en_curso { color: #9cff1a; }
+.gan-sanidad-badge-anulado { color: #ff6b6b; }
+.gan-sanidad-badge-resuelto,
+.gan-sanidad-badge-finalizado { color: #6ea8ff; }
+.gan-sanidad-badge-cronico,
+.gan-sanidad-badge-suspendido { color: #ffc44d; }
+.gan-sanidad-badge-descartado,
+.gan-sanidad-badge-otro,
+.gan-sanidad-badge-archivado { color: #b6c0cc; }
+@media (max-width: 640px) {
+  .gan-sanidad-heading .gan-hato-actions { width: 100%; }
+}
